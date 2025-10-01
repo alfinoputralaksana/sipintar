@@ -420,11 +420,6 @@ class _DrinkPageState extends State<DrinkPage> {
           Stack(
             children: [
               _buildDrinkImage(imageUrl),
-              Positioned(
-                top: 8,
-                right: 8,
-                child: _buildCategoryBadge(drink),
-              ),
             ],
           ),
           _buildDrinkInfo(drink),
@@ -568,19 +563,11 @@ class _DrinkPageState extends State<DrinkPage> {
             maxLines: 2,
           ),
           const SizedBox(height: 8),
-          if (drink.deskripsiMenu != null) ...[
-            Text(
-              drink.deskripsiMenu!,
-              style: const TextStyle(
-                fontSize: 14,
-                color: Colors.grey,
-              ),
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-            ),
-            const SizedBox(height: 12),
-          ],
-          _buildNutritionChips(drink),
+          // Ringkasan kategori singkat (ikon + label)
+          _buildCategorySummaryRow(drink),
+          const SizedBox(height: 12),
+          // Ajakan dengan logo Sipintar
+          _buildInlineCategoryRow(drink),
           const SizedBox(height: 12),
           Row(
             children: [
@@ -632,47 +619,85 @@ class _DrinkPageState extends State<DrinkPage> {
     );
   }
 
+  // Ringkasan kategori singkat (ikon + label warna) untuk kartu minuman
+  Widget _buildCategorySummaryRow(Food drink) {
+    final int totalScore = _calculateNutritionScore(
+      drink.proteinPersen ?? 0,
+      drink.lemakPersen ?? 0,
+      drink.gulaPersen ?? 0,
+      drink.natriumPersen ?? 0,
+      drink.seratPersen ?? 0,
+      drink.zatBesiPersen ?? 0,
+      drink.kalsiumPersen ?? 0,
+    );
+
+    String label;
+    Color color;
+    IconData icon;
+
+    if (totalScore >= 50) {
+      label = 'Lebih Sehat';
+      color = Colors.green;
+      icon = Icons.check_circle;
+    } else if (totalScore >= 40) {
+      label = 'Cukup Sehat';
+      color = Colors.yellow.shade700;
+      icon = Icons.thumb_up;
+    } else if (totalScore >= 30) {
+      label = 'Butuh Perbaikan';
+      color = Colors.orange;
+      icon = Icons.warning_amber;
+    } else {
+      label = 'Tidak Sehat';
+      color = Colors.red;
+      icon = Icons.dangerous;
+    }
+
+    return Row(
+      children: [
+        Icon(icon, size: 16, color: color),
+        const SizedBox(width: 6),
+        Text(
+          label,
+          style: TextStyle(
+            fontWeight: FontWeight.bold,
+            color: color,
+          ),
+        ),
+      ],
+    );
+  }
+
+  // Baris ajakan dengan logo Sipintar + teks panduan
+  Widget _buildInlineCategoryRow(Food drink) {
+    return Row(
+      children: [
+        Image.asset(
+          'assets/images/logosipintar.png',
+          height: 18,
+        ),
+        const SizedBox(width: 8),
+        const Expanded(
+          child: Text(
+            'Mau tahu profil gizi nya? Klik Lihat Detail',
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
+              color: Color(0xFF004030),
+            ),
+            overflow: TextOverflow.ellipsis,
+          ),
+        ),
+      ],
+    );
+  }
+
   Widget _buildNutritionChips(Food drink) {
     return LayoutBuilder(
       builder: (context, constraints) {
         final isSmallScreen = constraints.maxWidth < 360;
-        final groups = _groupNutrientsByColor(drink);
-        final List<_ColorGroup> order = [
-          _ColorGroup('Sangat buruk', Colors.red, 0),
-          _ColorGroup('Kurang baik', const Color.fromARGB(255, 241, 169, 131), 3),
-          _ColorGroup('Cukup baik', Colors.yellow.shade700, 7),
-          _ColorGroup('Paling baik', Colors.green, 10),
-        ];
-
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: order.map((g) {
-                final items = groups[g.score] ?? [];
-                return Expanded(
-                  child: Padding(
-                    padding: EdgeInsets.only(
-                      right: g != order.last ? (isSmallScreen ? 8 : 12) : 0,
-                    ),
-                    child: _buildColorButton(
-                      label: g.name,
-                      color: g.color,
-                      count: items.length,
-                      isSmallScreen: isSmallScreen,
-                      onTap: () => _showColorGroupPopup(g, items),
-                    ),
-                  ),
-                );
-              }).toList(),
-            ),
-            const SizedBox(height: 6),
-            const Text(
-              'Klik untuk melihat nilai zat gizi',
-              style: TextStyle(fontSize: 11, color: Colors.grey),
-            ),
-          ],
-        );
+        // Singkatkan tampilan: tidak menampilkan baris tombol kategori di kartu minuman
+        return const SizedBox.shrink();
       },
     );
   }
@@ -1036,6 +1061,8 @@ class _DrinkDetailModalState extends State<DrinkDetailModal> {
                     ),
                   ),
                   const SizedBox(height: 8),
+                  _buildHeaderNutritionChips(),
+                  const SizedBox(height: 12),
                   
                   if (widget.drink.deskripsiMenu != null) ...[
                     Text(
@@ -1165,18 +1192,7 @@ class _DrinkDetailModalState extends State<DrinkDetailModal> {
                     ),
                   ),
                   
-                  // Kesimpulan setelah tabel nutrisi
-                  const SizedBox(height: 16),
-                  const Text(
-                    'Kesimpulan',
-                    style: TextStyle(
-                      fontSize: 18,
-                      fontWeight: FontWeight.bold,
-                      color: Color(0xFF004030),
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  _buildNutritionSummary(),
+                  // Bagian kesimpulan dihilangkan
                   
                   
                 ],
@@ -1214,6 +1230,78 @@ class _DrinkDetailModalState extends State<DrinkDetailModal> {
           ),
         ],
       ),
+    );
+  }
+
+  // Chip nutrisi ringkas di header modal minuman
+  Widget _buildHeaderNutritionChips() {
+    final List<_HeaderChip> chips = [
+      _HeaderChip('Protein', widget.drink.proteinPersen ?? 0),
+      _HeaderChip('Lemak', widget.drink.lemakPersen ?? 0),
+      _HeaderChip('Gula', widget.drink.gulaPersen ?? 0),
+      _HeaderChip('Garam', widget.drink.natriumPersen ?? 0),
+      _HeaderChip('Serat', widget.drink.seratPersen ?? 0),
+      _HeaderChip('Zat Besi', widget.drink.zatBesiPersen ?? 0),
+      _HeaderChip('Kalsium', widget.drink.kalsiumPersen ?? 0),
+    ];
+
+    Color scoreToColor(int score) {
+      if (score == 0) return Colors.red;
+      if (score == 3) return const Color.fromARGB(255, 241, 169, 131);
+      if (score == 7) return Colors.yellow.shade700;
+      if (score == 10) return Colors.green;
+      return Colors.grey;
+    }
+
+    final double screenWidth = MediaQuery.of(context).size.width;
+    final bool isSmall = screenWidth < 380;
+    final double hPad = isSmall ? 8 : 12;
+    final double vPad = isSmall ? 6 : 8;
+    final double dot = isSmall ? 7 : 8.5;
+    final double font = isSmall ? 12 : 13.5;
+    final double radius = isSmall ? 16 : 18;
+
+    return Wrap(
+      spacing: isSmall ? 8 : 12,
+      runSpacing: isSmall ? 6 : 8,
+      children: chips.map((c) {
+        final Color cColor = scoreToColor(c.score);
+        return Container(
+          padding: EdgeInsets.symmetric(horizontal: hPad, vertical: vPad),
+          decoration: BoxDecoration(
+            color: cColor.withOpacity(cColor == Colors.yellow.shade700 ? 0.18 : 0.12),
+            borderRadius: BorderRadius.circular(radius),
+            border: Border.all(color: cColor.withOpacity(0.25), width: 1),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withOpacity(0.03),
+                blurRadius: 4,
+                offset: const Offset(0, 2),
+              ),
+            ],
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: dot,
+                height: dot,
+                decoration: BoxDecoration(color: cColor, shape: BoxShape.circle),
+              ),
+              const SizedBox(width: 6),
+              Text(
+                c.label,
+                style: TextStyle(
+                  fontWeight: FontWeight.w700,
+                  color: cColor,
+                  fontSize: font,
+                  height: 1.05,
+                ),
+              ),
+            ],
+          ),
+        );
+      }).toList(),
     );
   }
 
@@ -1791,4 +1879,10 @@ class _ColorGroup {
   final Color color;
   final int score;
   _ColorGroup(this.name, this.color, this.score);
+}
+
+class _HeaderChip {
+  final String label;
+  final int score;
+  _HeaderChip(this.label, this.score);
 }

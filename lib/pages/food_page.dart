@@ -707,6 +707,79 @@ class _FoodPageState extends State<FoodPage> {
     );
   }
 
+  // Baris ajakan dengan logo Sipintar + teks panduan
+  Widget _buildInlineCategoryRow(Food food) {
+    return Row(
+      children: [
+        Image.asset(
+          'assets/images/logosipintar.png',
+          height: 18,
+        ),
+        const SizedBox(width: 8),
+        const Expanded(
+          child: Text(
+            'Mau tahu profil gizi nya? Klik Lihat Detail',
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
+              color: Color(0xFF004030),
+            ),
+            overflow: TextOverflow.ellipsis,
+          ),
+        ),
+      ],
+    );
+  }
+
+  // Ringkasan kategori singkat (ikon + label warna)
+  Widget _buildCategorySummaryRow(Food food) {
+    final int totalScore = _calculateNutritionScore(
+      food.proteinPersen ?? 0,
+      food.lemakPersen ?? 0,
+      food.gulaPersen ?? 0,
+      food.natriumPersen ?? 0,
+      food.seratPersen ?? 0,
+      food.zatBesiPersen ?? 0,
+      food.kalsiumPersen ?? 0,
+    );
+
+    String label;
+    Color color;
+    IconData icon;
+
+    if (totalScore >= 50) {
+      label = 'Lebih Sehat';
+      color = Colors.green;
+      icon = Icons.check_circle;
+    } else if (totalScore >= 40) {
+      label = 'Cukup Sehat';
+      color = Colors.yellow.shade700;
+      icon = Icons.thumb_up;
+    } else if (totalScore >= 30) {
+      label = 'Butuh Perbaikan';
+      color = Colors.orange;
+      icon = Icons.warning_amber;
+    } else {
+      label = 'Tidak Sehat';
+      color = Colors.red;
+      icon = Icons.dangerous;
+    }
+
+    return Row(
+      children: [
+        Icon(icon, size: 16, color: color),
+        const SizedBox(width: 6),
+        Text(
+          label,
+          style: TextStyle(
+            fontWeight: FontWeight.bold,
+            color: color,
+          ),
+        ),
+      ],
+    );
+  }
+
   Widget _buildFoodCard(Food food) {
     final imageUrl = _getImageUrl(food.foto);
     
@@ -729,11 +802,6 @@ class _FoodPageState extends State<FoodPage> {
           Stack(
             children: [
               _buildFoodImage(imageUrl),
-              Positioned(
-                top: 8,
-                right: 8,
-                child: _buildCategoryBadge(food),
-              ),
             ],
           ),
           _buildFoodInfo(food),
@@ -809,20 +877,13 @@ class _FoodPageState extends State<FoodPage> {
             maxLines: 2,
           ),
           const SizedBox(height: 8),
-          if (food.deskripsiMenu != null) ...[
-            Text(
-              food.deskripsiMenu!,
-              style: const TextStyle(
-                fontSize: 14,
-                color: Colors.grey,
-              ),
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-            ),
-            const SizedBox(height: 12),
-          ],
-          _buildNutritionChips(food),
+          // Tampilkan ringkasan kategori (ikon + label) lebih dulu
+          _buildCategorySummaryRow(food),
           const SizedBox(height: 12),
+          // Lalu ajakan dengan logo Sipintar
+          _buildInlineCategoryRow(food),
+          const SizedBox(height: 12),
+          // Chips kategori detail (Sangat buruk, dst) dihilangkan
           Row(
             children: [
               Expanded(
@@ -1138,6 +1199,12 @@ class _ColorGroup {
   _ColorGroup(this.name, this.color, this.score);
 }
 
+class _HeaderChip {
+  final String label;
+  final int score;
+  _HeaderChip(this.label, this.score);
+}
+
 class FoodDetailModal extends StatefulWidget {
   final Food food;
   final String imageUrl;
@@ -1219,6 +1286,9 @@ class _FoodDetailModalState extends State<FoodDetailModal> {
                     ),
                   ),
                   const SizedBox(height: 8),
+                  // Nutrient chips ringkas di bawah judul
+                  _buildHeaderNutritionChips(),
+                  const SizedBox(height: 12),
                   
                   if (widget.food.deskripsiMenu != null) ...[
                     Text(
@@ -1348,20 +1418,7 @@ class _FoodDetailModalState extends State<FoodDetailModal> {
                     ),
                   ),
                   
-                  // Kesimpulan setelah tabel nutrisi
-                  const SizedBox(height: 16),
-                  const Text(
-                    'Kesimpulan',
-                    style: TextStyle(
-                      fontSize: 18,
-                      fontWeight: FontWeight.bold,
-                      color: Color(0xFF004030),
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  _buildNutritionSummary(),
-                  
-                  
+                  // Bagian kesimpulan dihilangkan
                 ],
               ),
             ),
@@ -1397,6 +1454,78 @@ class _FoodDetailModalState extends State<FoodDetailModal> {
           ),
         ],
       ),
+    );
+  }
+
+  // Chip nutrisi ringkas di header modal
+  Widget _buildHeaderNutritionChips() {
+    final List<_HeaderChip> chips = [
+      _HeaderChip('Protein', widget.food.proteinPersen ?? 0),
+      _HeaderChip('Lemak', widget.food.lemakPersen ?? 0),
+      _HeaderChip('Gula', widget.food.gulaPersen ?? 0),
+      _HeaderChip('Garam', widget.food.natriumPersen ?? 0),
+      _HeaderChip('Serat', widget.food.seratPersen ?? 0),
+      _HeaderChip('Zat Besi', widget.food.zatBesiPersen ?? 0),
+      _HeaderChip('Kalsium', widget.food.kalsiumPersen ?? 0),
+    ];
+
+    Color scoreToColor(int score) {
+      if (score == 0) return Colors.red;
+      if (score == 3) return const Color.fromARGB(255, 241, 169, 131);
+      if (score == 7) return Colors.yellow.shade700;
+      if (score == 10) return Colors.green;
+      return Colors.grey;
+    }
+
+    final double screenWidth = MediaQuery.of(context).size.width;
+    final bool isSmall = screenWidth < 380;
+    final double hPad = isSmall ? 8 : 12;
+    final double vPad = isSmall ? 6 : 8;
+    final double dot = isSmall ? 7 : 8.5;
+    final double font = isSmall ? 12 : 13.5;
+    final double radius = isSmall ? 16 : 18;
+
+    return Wrap(
+      spacing: isSmall ? 8 : 12,
+      runSpacing: isSmall ? 6 : 8,
+      children: chips.map((c) {
+        final Color cColor = scoreToColor(c.score);
+        return Container(
+          padding: EdgeInsets.symmetric(horizontal: hPad, vertical: vPad),
+          decoration: BoxDecoration(
+            color: cColor.withOpacity(cColor == Colors.yellow.shade700 ? 0.18 : 0.12),
+            borderRadius: BorderRadius.circular(radius),
+            border: Border.all(color: cColor.withOpacity(0.25), width: 1),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withOpacity(0.03),
+                blurRadius: 4,
+                offset: const Offset(0, 2),
+              ),
+            ],
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: dot,
+                height: dot,
+                decoration: BoxDecoration(color: cColor, shape: BoxShape.circle),
+              ),
+              const SizedBox(width: 6),
+              Text(
+                c.label,
+                style: TextStyle(
+                  fontWeight: FontWeight.w700,
+                  color: cColor,
+                  fontSize: font,
+                  height: 1.05,
+                ),
+              ),
+            ],
+          ),
+        );
+      }).toList(),
     );
   }
 

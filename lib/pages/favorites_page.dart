@@ -42,6 +42,78 @@ class _FavoritesPageState extends State<FavoritesPage> with TickerProviderStateM
     _loadFavorites();
   }
 
+  // Chip nutrisi ringkas di header modal favorit
+  Widget _buildHeaderNutritionChipsFav(Map<String, dynamic> food) {
+    final List<_HeaderChip> chips = [
+      _HeaderChip('Protein', food['protein_persen'] ?? 0),
+      _HeaderChip('Lemak', food['lemak_persen'] ?? 0),
+      _HeaderChip('Gula', food['gula_persen'] ?? 0),
+      _HeaderChip('Garam', food['garam_persen'] ?? 0),
+      _HeaderChip('Serat', food['serat_persen'] ?? 0),
+      _HeaderChip('Zat Besi', food['zat_besi_persen'] ?? 0),
+      _HeaderChip('Kalsium', food['kalsium_persen'] ?? 0),
+    ];
+
+    Color scoreToColor(int score) {
+      if (score == 0) return Colors.red;
+      if (score == 3) return const Color.fromARGB(255, 241, 169, 131);
+      if (score == 7) return Colors.yellow.shade700;
+      if (score == 10) return Colors.green;
+      return Colors.grey;
+    }
+
+    final double screenWidth = MediaQuery.of(context).size.width;
+    final bool isSmall = screenWidth < 380;
+    final double hPad = isSmall ? 8 : 12;
+    final double vPad = isSmall ? 6 : 8;
+    final double dot = isSmall ? 7 : 8.5;
+    final double font = isSmall ? 12 : 13.5;
+    final double radius = isSmall ? 16 : 18;
+
+    return Wrap(
+      spacing: isSmall ? 8 : 12,
+      runSpacing: isSmall ? 6 : 8,
+      children: chips.map((c) {
+        final Color cColor = scoreToColor(c.score);
+        return Container(
+          padding: EdgeInsets.symmetric(horizontal: hPad, vertical: vPad),
+          decoration: BoxDecoration(
+            color: cColor.withOpacity(cColor == Colors.yellow.shade700 ? 0.18 : 0.12),
+            borderRadius: BorderRadius.circular(radius),
+            border: Border.all(color: cColor.withOpacity(0.25), width: 1),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withOpacity(0.03),
+                blurRadius: 4,
+                offset: const Offset(0, 2),
+              ),
+            ],
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: dot,
+                height: dot,
+                decoration: BoxDecoration(color: cColor, shape: BoxShape.circle),
+              ),
+              const SizedBox(width: 6),
+              Text(
+                c.label,
+                style: TextStyle(
+                  fontWeight: FontWeight.w700,
+                  color: cColor,
+                  fontSize: font,
+                  height: 1.05,
+                ),
+              ),
+            ],
+          ),
+        );
+      }).toList(),
+    );
+  }
+
   @override
   void dispose() {
     _fadeController.dispose();
@@ -972,7 +1044,10 @@ class _FavoritesPageState extends State<FavoritesPage> with TickerProviderStateM
                         color: Color(0xFF004030),
                       ),
                     ),
-                    const SizedBox(height: 16),
+                    const SizedBox(height: 8),
+                    // Nutrient chips ringkas di bawah judul
+                    _buildHeaderNutritionChipsFav(food),
+                    const SizedBox(height: 12),
                     
                     // Informasi Makanan
                     const Text(
@@ -1111,24 +1186,7 @@ class _FavoritesPageState extends State<FavoritesPage> with TickerProviderStateM
                     
 
                     
-                    // Kesimpulan
-                    const SizedBox(height: 16),
-                    const Text(
-                      'Kesimpulan',
-                      style: TextStyle(
-                        fontSize: 18,
-                        fontWeight: FontWeight.bold,
-                        color: Color(0xFF004030),
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    _buildNutritionSummary(
-                      food,
-                      onToggle: () => setModalState(() {
-                        showDetailed = !showDetailed;
-                      }),
-                      showDetailedOverride: showDetailed,
-                    ),
+                    // Kesimpulan dihilangkan
                   ],
                 ),
               ),
@@ -1656,4 +1714,10 @@ class _FavoritesPageState extends State<FavoritesPage> with TickerProviderStateM
       return '';
     }
   }
+}
+
+class _HeaderChip {
+  final String label;
+  final int score;
+  _HeaderChip(this.label, this.score);
 }
